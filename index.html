@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>単振動と参照系（完全版）</title>
+<style>
+  body {
+    background: #e6f0ff;
+    font-family: sans-serif;
+    text-align: center;
+  }
+  canvas {
+    background: #f8fbff;
+    border: 1px solid #444;
+  }
+  .controls {
+    margin: 10px;
+  }
+</style>
+</head>
+<body>
+
+<h2>単振動と参照系（観測者とばねの初速度 = 10）</h2>
+
+<div class="controls">
+  描画速度：
+  <input type="range" id="speedSlider" min="0.1" max="3.0" step="0.1" value="0.2">
+  <span id="speedValue">0.2</span> 倍
+</div>
+
+<canvas id="canvas" width="1000" height="420"></canvas>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+// ==== 物理パラメータ ====
+const k = 0.25;     // 小さいばね定数（振幅大）
+const m = 1;
+const observerSpeed = 10;
+const baseDt = 0.02;
+
+// ==== 初期条件 ====
+let x = 0;
+let v = -10;        // ばね系での初速度
+let t = 0;
+
+// ==== UI ====
+const speedSlider = document.getElementById("speedSlider");
+const speedValue = document.getElementById("speedValue");
+let speedFactor = 0.2;
+
+speedSlider.addEventListener("input", () => {
+  speedFactor = parseFloat(speedSlider.value);
+  speedValue.textContent = speedFactor.toFixed(1);
+});
+
+// ==== 座標設定 ====
+const originX = 200;
+
+// ==== 更新 ====
+function update() {
+  const dt = baseDt * speedFactor;
+  const a = -k * x / m;
+  v += a * dt;
+  x += v * dt;
+  t += dt;
+}
+
+// ==== 方眼 ====
+function drawGrid() {
+  ctx.save();
+  ctx.strokeStyle = "#ddd";
+  ctx.lineWidth = 0.5;
+  const g = 25;
+
+  for (let x = 0; x <= canvas.width; x += g) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= canvas.height; y += g) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(canvas.width, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ==== 観測者 ====
+function drawObserver(x, y, color, label) {
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+
+  ctx.beginPath();
+  ctx.arc(x, y - 14, 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(x, y - 8);
+  ctx.lineTo(x, y + 12);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(x, y + 12);
+  ctx.lineTo(x - 6, y + 24);
+  ctx.moveTo(x, y + 12);
+  ctx.lineTo(x + 6, y + 24);
+  ctx.stroke();
+
+  ctx.fillText(label, x - 30, y + 40);
+}
+
+// ==== 縦線 ====
+function drawCenterLine(x, y1, y2) {
+  ctx.save();
+  ctx.setLineDash([6, 6]);
+  ctx.strokeStyle = "red";
+  ctx.beginPath();
+  ctx.moveTo(x, y1);
+  ctx.lineTo(x, y2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawMassLine(x, y1, y2) {
+  ctx.save();
+  ctx.strokeStyle = "blue";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y1);
+  ctx.lineTo(x, y2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ==== 速度ベクトル ====
+function drawVelocityVector(x, y, vx, color) {
+  const scale = 3;              // 見やすさ調整
+  const len = vx * scale;
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 2;
+
+  // 本体
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + len, y);
+  ctx.stroke();
+
+  // 矢印（ゼロのときは描かない）
+  if (Math.abs(len) > 0.5) {
+    const arrow = 6 * Math.sign(len);
+    ctx.beginPath();
+    ctx.moveTo(x + len, y);
+    ctx.lineTo(x + len - arrow, y - 4);
+    ctx.lineTo(x + len - arrow, y + 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+// ==== 描画 ====
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawGrid();
+
+  // ===== 地面系 =====
+  ctx.fillStyle = "black";
+  ctx.fillText("地面から見た系", 10, 20);
+
+  const springBase = originX + observerSpeed * t * 5;
+  const massGround = springBase + x;
+
+  drawCenterLine(springBase, 60, 200);
+  drawMassLine(massGround, 60, 200);
+
+  ctx.beginPath();
+  ctx.arc(massGround, 130, 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 速度ベクトル（地面系）
+  drawVelocityVector(
+    massGround,
+    110,
+    observerSpeed + v,
+    "black"
+  );
+
+  drawObserver(80, 130, "black", "静止観測者");
+  drawObserver(springBase - 50, 130, "blue", "動く観測者");
+
+  ctx.fillText(`観測者の速度 = 10.0`, 700, 40);
+  ctx.fillText(
+    `物体の速度（地面系） = ${(observerSpeed + v).toFixed(1)}`,
+    700, 65
+  );
+  ctx.fillText(
+    `物体の速度（ばね系） = ${v.toFixed(1)}`,
+    700, 90
+  );
+
+  // ===== ばね系 =====
+  ctx.fillText("ばねと一緒に動く系", 10, 230);
+
+  const springBaseMoving = originX;
+  const massMoving = springBaseMoving + x;
+
+  drawCenterLine(springBaseMoving, 260, 400);
+  drawMassLine(massMoving, 260, 400);
+
+  ctx.beginPath();
+  ctx.arc(massMoving, 330, 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 速度ベクトル（ばね系）
+  drawVelocityVector(
+    massMoving,
+    290,
+    v,
+    "blue"
+  );
+
+  drawObserver(springBaseMoving - 50, 330, "blue", "観測者");
+}
+
+// ==== ループ ====
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
